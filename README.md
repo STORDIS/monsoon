@@ -89,7 +89,10 @@ If your switch is not connected to internet, then on any of your host connected 
   #### Start sonic-exporter container
   Execute following command on SONiC host to start sonic-exporter container :
 
-    docker run -e SONIC_EXPORTER_ADDRESS="0.0.0.0" --name sonic-exporter --network=host --pid=host --privileged --restart=always -d -v /var/run/redis:/var/run/redis -v /usr/bin/vtysh:/usr/bin/vtysh -v /usr/bin/docker:/usr/bin/docker -v /var/run/docker.sock:/var/run/docker.sock -v /usr/bin/ntpq:/usr/bin/ntpq -v /usr/lib/x86_64-linux-gnu/:/usr/lib/x86_64-linux-gnu/ -v /usr/bin/cgexec:/usr/bin/cgexec --log-opt mode=non-blocking --log-opt max-buffer-size=4m --log-driver json-file --log-opt max-size=10m --log-opt max-file=3 --log-opt compress=true stordis/sonic-exporter:main
+    docker run -e SONIC_EXPORTER_ADDRESS="0.0.0.0" --name sonic-exporter --network=host --pid=host --privileged --restart=always -d -v /var/run/redis:/var/run/redis -v /usr/bin/vtysh:/usr/bin/vtysh -v /usr/bin/docker:/usr/bin/docker -v /var/run/docker.sock:/var/run/docker.sock -v /usr/bin/ntpq:/usr/bin/ntpq -v /usr/bin/cgexec:/usr/bin/cgexec --log-opt mode=non-blocking --log-opt max-buffer-size=4m --log-driver json-file --log-opt max-size=10m --log-opt max-file=3 --log-opt compress=true stordis/sonic-exporter:main
+
+  >**NOTE**- Use the image variant matching the Debian release of your SONiC switch, see [Supported SONiC Versions](#supported-sonic-versions).\
+  Do not mount the host's `/usr/lib/x86_64-linux-gnu/` into the container, it replaces the libraries of the container (e.g. OpenSSL) and sonic-exporter fails with `ImportError: libssl.so.1.1: cannot open shared object file`.
 
   #### Verify sonic-exporter installation:
   Metrices from sonic-exporter should be available in raw text format :
@@ -150,6 +153,13 @@ If your switch is not connected to internet, then on any of your host connected 
 Following versions of SONiC are supported:
 * Broadcom Enterprise SONiC
 
+sonic-exporter runs host binaries (`vtysh`, `docker`, `ntpq`, `cgexec`) mounted into the container, so the image has to be based on the same Debian release as the SONiC switch. Check the release on the switch with `grep VERSION_CODENAME /etc/os-release` :
+
+| Debian release of SONiC | Example                  | Image                                  | Build argument                       |
+| ----------------------- | ------------------------ | -------------------------------------- | ------------------------------------ |
+| bookworm (Debian 12)    | Enterprise SONiC 4.6     | `stordis/sonic-exporter:main`          | `DEBIAN_RELEASE=bookworm` (default)  |
+| bullseye (Debian 11)    | older Enterprise SONiC   | `stordis/sonic-exporter:main-bullseye` | `DEBIAN_RELEASE=bullseye`            |
+
 
 ## Build sonic-exporter docker image from source
 >**NOTE**-As our [Dockerfile](Dockerfile) is multistage, The first part of docker build command below creates an intermediate image with specific tag and makes it easy to understand also single intermediate image is created every time otherwise user may find multiple intermediate images with the tag `<none>` and mixing this with dangling images.\
@@ -160,6 +170,9 @@ To build sonic-exporter docker image execute following :
   
       git clone --recurse-submodules git@github.com:STORDIS/monsoon.git
       docker build --target builder -t intermediate:latest . && docker build -t sonic-exporter:latest .
+- For SONiC based on Debian 11 (bullseye) build the bullseye variant instead, see [Supported SONiC Versions](#supported-sonic-versions) :
+
+      docker build --build-arg DEBIAN_RELEASE=bullseye --target builder -t intermediate:bullseye . && docker build --build-arg DEBIAN_RELEASE=bullseye -t sonic-exporter:bullseye .
 - Create a docker image archieve :
       
       docker save -o sonic-exporter_latest.tar.gz sonic-exporter:latest
@@ -252,7 +265,7 @@ ssh "admin@${SWITCH}" "docker load -i ${SONIC_EXPORTER_FILE}"
 1. SONIC exporter
 
 ```console
-$ docker run -e SONIC_EXPORTER_ADDRESS="0.0.0.0" --name sonic-exporter --network=host --pid=host --privileged --restart=always -d -v /var/run/redis:/var/run/redis -v /usr/bin/vtysh:/usr/bin/vtysh -v /usr/bin/docker:/usr/bin/docker -v /var/run/docker.sock:/var/run/docker.sock -v /usr/local/bin/sonic-cfggen:/usr/local/bin/sonic-cfggen -v /usr/bin/ntpq:/usr/bin/ntpq ${SONIC_EXPORTER_IMAGE}
+$ docker run -e SONIC_EXPORTER_ADDRESS="0.0.0.0" --name sonic-exporter --network=host --pid=host --privileged --restart=always -d -v /var/run/redis:/var/run/redis -v /usr/bin/vtysh:/usr/bin/vtysh -v /usr/bin/docker:/usr/bin/docker -v /var/run/docker.sock:/var/run/docker.sock -v /usr/bin/ntpq:/usr/bin/ntpq -v /usr/bin/cgexec:/usr/bin/cgexec ${SONIC_EXPORTER_IMAGE}
 ```
 
 2. Node Exporter

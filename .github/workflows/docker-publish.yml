@@ -25,6 +25,15 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The image has to match the Debian release of the SONiC host, see README.md
+        include:
+          - debian_release: bookworm
+            tag_suffix: ""
+          - debian_release: bullseye
+            tag_suffix: "-bullseye"
     permissions:
       contents: read
       packages: write
@@ -81,6 +90,8 @@ jobs:
           images: |
             ${{ env.IMAGE_NAME }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: |
+            suffix=${{ matrix.tag_suffix }},onlatest=true
 
       # Build and push Docker image with Buildx (don't push on PR)
       # https://github.com/docker/build-push-action
@@ -89,6 +100,8 @@ jobs:
         uses: docker/build-push-action@ac9327eae2b366085ac7f6a2d02df8aa8ead720a
         with:
           context: .
+          build-args: |
+            DEBIAN_RELEASE=${{ matrix.debian_release }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
