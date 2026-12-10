@@ -14,11 +14,13 @@
 #
 
 import json
-from subprocess import CalledProcessError, run
+from subprocess import CalledProcessError, TimeoutExpired, run
 from typing import Optional, Tuple, Union
 
 from .enums import AddressFamily, SubsequentAddressFamily
-from .utilities import developer_mode
+from .utilities import command_timeout, developer_mode, get_logger
+
+_logger = get_logger().getLogger(__name__)
 
 
 class VtySH:
@@ -52,12 +54,18 @@ class VtySH:
                 ["vtysh", "-c", f"{command.rstrip()} json"],
                 check=True,
                 capture_output=True,
+                timeout=command_timeout,
             )
             try:
                 return json.loads(process.stdout.decode("utf-8"))
             except json.JSONDecodeError:
                 return {}
         except CalledProcessError:
+            return {}
+        except TimeoutExpired:
+            _logger.warning(
+                f"vtysh -c '{command.rstrip()} json' was killed after {command_timeout} s"
+            )
             return {}
 
     def show_bgp_vrf_afi_safi_neighbors_flap_statistics(

@@ -30,6 +30,11 @@ from .constants import TRUE_VALUES
 
 developer_mode = os.environ.get("DEVELOPER_MODE", "False").lower() in TRUE_VALUES
 
+# Seconds a host command (vtysh, ntpq) may run before it is killed. Without a
+# limit, a hanging command blocks its collection and, through
+# SingleFlightCollector, every scrape that waits for that collection.
+command_timeout = float(os.environ.get("SONIC_EXPORTER_COMMAND_TIMEOUT", "10"))
+
 thread_pool = ThreadPoolExecutor(20)
 
 
