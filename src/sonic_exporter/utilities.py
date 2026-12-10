@@ -22,6 +22,7 @@ import logging.config
 import os
 from pathlib import Path
 import socket
+import threading
 
 import yaml
 
@@ -64,6 +65,55 @@ def timed_cache(**timedelta_kwargs):
         return _wrapped
 
     return _wrapper
+
+
+class _Flight:
+    """One running collection, shared by every scrape that waits for it."""
+
+    def __init__(self):
+        self.done = threading.Event()
+        self.metrics = []
+        self.error = None
+
+
+class SingleFlightCollector:
+    """Lets concurrent scrapes share one collection of a collector.
+
+    The collectors build the metric families of a collection on the collector
+    object itself, so two collect() calls on one collector must not run at the
+    same time: they would add their samples to each other's metric families,
+    and the scrapes would get duplicated and missing series. This happens when
+    two Prometheus servers scrape the same switch at about the same moment.
+
+    A scrape that arrives while a collection is running waits for it and gets
+    the same metric families, instead of starting a second collection.
+    """
+
+    def __init__(self, collector):
+        self._collector = collector
+        self._lock = threading.Lock()
+        self._running = None
+
+    def collect(self):
+        with self._lock:
+            flight = self._running
+            is_leader = flight is None
+            if is_leader:
+                flight = self._running = _Flight()
+        if is_leader:
+            try:
+                flight.metrics = list(self._collector.collect())
+            except BaseException as error:
+                flight.error = error
+            finally:
+                with self._lock:
+                    self._running = None
+                flight.done.set()
+        else:
+            flight.done.wait()
+        if flight.error is not None:
+            raise flight.error
+        return flight.metrics
 
 
 @timed_cache(seconds=600)

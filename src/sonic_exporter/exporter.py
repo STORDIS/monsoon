@@ -22,7 +22,7 @@ from datetime import datetime
 import prometheus_client as prom
 from prometheus_client.core import REGISTRY
 
-from .utilities import get_logger
+from .utilities import SingleFlightCollector, get_logger
 from . import bgp
 from . import crm
 from . import evpn
@@ -62,17 +62,19 @@ def main():
     _logger.info("Starting sonic-exporter at {}:{}".format(address, port))
     # TODO ip address validation
     prom.start_http_server(port, addr=address)
-    REGISTRY.register(system.SystemCollector())
-    REGISTRY.register(psu.PsuCollector())
-    REGISTRY.register(vxlan.VxlanCollector())
-    REGISTRY.register(sag.SagCollector())
-    REGISTRY.register(ntpq.NtpCollector())
-    REGISTRY.register(mclag.MclagCollector())
-    REGISTRY.register(interface.InterfaceCollector())
-    REGISTRY.register(fan.FanCollector())
-    REGISTRY.register(evpn.EvpnCollector())
-    REGISTRY.register(crm.CrmCollector())
-    REGISTRY.register(bgp.BgpCollector())
+    # Each scrape runs in its own thread. SingleFlightCollector keeps two
+    # scrapes (e.g. from two Prometheus servers) from collecting at once.
+    REGISTRY.register(SingleFlightCollector(system.SystemCollector()))
+    REGISTRY.register(SingleFlightCollector(psu.PsuCollector()))
+    REGISTRY.register(SingleFlightCollector(vxlan.VxlanCollector()))
+    REGISTRY.register(SingleFlightCollector(sag.SagCollector()))
+    REGISTRY.register(SingleFlightCollector(ntpq.NtpCollector()))
+    REGISTRY.register(SingleFlightCollector(mclag.MclagCollector()))
+    REGISTRY.register(SingleFlightCollector(interface.InterfaceCollector()))
+    REGISTRY.register(SingleFlightCollector(fan.FanCollector()))
+    REGISTRY.register(SingleFlightCollector(evpn.EvpnCollector()))
+    REGISTRY.register(SingleFlightCollector(crm.CrmCollector()))
+    REGISTRY.register(SingleFlightCollector(bgp.BgpCollector()))
 
     while True:
         time.sleep(10**8)
