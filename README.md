@@ -314,6 +314,7 @@ curl --cert client.crt --key client.key -k "https://${SWITCH}:5556/node/metrics"
 | SONIC_EXPORTER_ADDRESS        | The address on which the exporter listens                             | `localhost`           |
 | SONIC_EXPORTER_LOGGING_CONFIG | The configuration path for logging config.                            | `./config/logging.yml |
 | SONIC_EXPORTER_LOGLEVEL       | The loglevel for the exporter                                         | `INFO`                |
+| SONIC_EXPORTER_COMMAND_TIMEOUT | Seconds a `vtysh` or `ntpq` command may run before it is killed      | `10`                  |
 
 ### Get Mock Data
 

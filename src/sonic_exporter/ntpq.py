@@ -16,10 +16,10 @@
 from concurrent.futures import ALL_COMPLETED, wait
 from datetime import datetime
 import jc
-from subprocess import PIPE, CalledProcessError, run
+from subprocess import PIPE, CalledProcessError, TimeoutExpired, run
 from typing import Optional
 
-from .utilities import get_logger, thread_pool
+from .utilities import command_timeout, get_logger, thread_pool
 from .constants import NTP_SERVER_PATTERN, TRUE_VALUES
 
 from .converters import floatify
@@ -41,9 +41,9 @@ class NTPQ:
                 f"l3mdev:mgmt",
             ] + command
         try:
-            out_put = run(command, check=True, stdout=PIPE, stderr=PIPE).stdout.decode(
-                "utf-8"
-            )
+            out_put = run(
+                command, check=True, stdout=PIPE, stderr=PIPE, timeout=command_timeout
+            ).stdout.decode("utf-8")
             _logger.debug(f"run command [{' '.join(command)}]")
             _logger.debug(f"got output \n {out_put}")
             return out_put
@@ -52,6 +52,11 @@ class NTPQ:
                 f"{e.cmd} error_code: {e.returncode} error_msg: {e.stderr} output: {e.stdout}"
             )
             raise e
+        except TimeoutExpired:
+            _logger.warning(
+                f"[{' '.join(command)}] was killed after {command_timeout} s"
+            )
+            raise
 
     def get_peers(
         self,
