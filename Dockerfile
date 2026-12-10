@@ -32,4 +32,8 @@ RUN case "${DEBIAN_RELEASE}" in \
     && rm -rf /var/lib/apt/lists/*
 RUN pip3 install --pre -r /home/requirements.txt && pip3 install /home/*.tar.gz && mkdir -p /src && rm /home/*
 
-CMD sonic_exporter
+# Exec form, so that sonic_exporter runs as PID 1 and receives the stop signal itself.
+# SIGINT, because Python handles it (KeyboardInterrupt); an unhandled SIGTERM is ignored by
+# PID 1, and docker stop would wait 10 s and then kill the container.
+STOPSIGNAL SIGINT
+CMD ["sonic_exporter"]
